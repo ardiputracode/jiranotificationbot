@@ -1,0 +1,11 @@
+{
+    "new_ticket_notification": [
+        "TEST-1"
+    ],
+    "assignee_changed_notification": [
+        "TEST-1_assigned_@b_2026-10-27T01:02:03.123+0000"
+    ],
+    "mention_notification": [
+        "TEST-1_comment_100_b@example.invalid"
+    ]
+}

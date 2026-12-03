@@ -1,0 +1,15 @@
+# File .env berisi secret (token Jira dan URL webhook).
+.env
+!.env.example
+
+__pycache__/
+*.py[cod]
+*.tmp
+.venv/
+
+# Cache runtime berisi riwayat event dan email pengguna; backup manual, jangan commit.
+*_cache.json
+!tests/fixtures/*.json
+
+# Artefak lokal
+.ui-review/
