@@ -1,9 +1,12 @@
 """
 Tujuan: Membangun seluruh teks dan payload notifikasi untuk tiga platform.
-Tanggung jawab: Menyediakan helper mention, Adaptive Card Teams, pemotongan
-komentar, serta template pesan tiket/assignment/mention yang identik dengan
-versi lama. Semua builder bersifat murni agar mudah diuji dengan golden string.
+Tanggung jawab: Menyediakan helper mention, payload message Teams untuk
+Power Automate, pemotongan komentar, serta template pesan tiket/assignment/
+mention yang identik dengan versi lama. Semua builder bersifat murni agar
+mudah diuji dengan golden string.
 """
+
+import html
 
 from .config import is_valid_email
 
@@ -26,40 +29,26 @@ def email_to_discord_mention(email, discord_ids_map):
     return username
 
 
-def build_teams_adaptive_card(title, facts, url_link):
-    """Bangun payload Adaptive Card untuk Microsoft Teams."""
+def teams_text(value):
+    """Escape teks agar aman di HTML pesan Teams; newline jadi <br>."""
+    return html.escape(str(value), quote=False).replace("\n", "<br>")
+
+
+def teams_link(url, label):
+    """Buat tautan HTML aman untuk dikaitkan ke Jira."""
+    return f'<a href="{html.escape(url, quote=True)}">{html.escape(str(label), quote=False)}</a>'
+
+
+def build_teams_mention_payload(email, prefix, message_html):
+    """
+    Payload untuk flow Power Automate:
+    pesan di Teams = prefix + [mention email] + message.
+    email boleh kosong (flow harus punya Condition untuk kasus ini).
+    """
     return {
-        "type": "message",
-        "attachments": [
-            {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "content": {
-                    "type": "AdaptiveCard",
-                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                    "version": "1.4",
-                    "body": [
-                        {
-                            "type": "TextBlock",
-                            "size": "Medium",
-                            "weight": "Bolder",
-                            "text": title,
-                            "color": "Attention",
-                        },
-                        {
-                            "type": "FactSet",
-                            "facts": facts,
-                        },
-                    ],
-                    "actions": [
-                        {
-                            "type": "Action.OpenUrl",
-                            "title": "View in Jira",
-                            "url": url_link,
-                        }
-                    ],
-                },
-            }
-        ],
+        "email": email if is_valid_email(email) else "",
+        "prefix": prefix,
+        "message": message_html,
     }
 
 
@@ -126,35 +115,3 @@ def mention_message_discord(mention, author, key_url, summary, time_label,
         f"- {time_label}: {commented_time_str}\n"
         f"_*{escape_discord(display_text)}*_"
     )
-
-
-def ticket_facts(key, summary, reporter, created_wib):
-    """Susun FactSet Teams untuk event tiket baru."""
-    return [
-        {"title": "Key:", "value": key},
-        {"title": "Summary:", "value": summary},
-        {"title": "Reporter:", "value": reporter},
-        {"title": "Created:", "value": created_wib},
-    ]
-
-
-def assignment_facts(key, summary, assignee, assigned_time_str):
-    """Susun FactSet Teams untuk event assignment."""
-    return [
-        {"title": "Key:", "value": key},
-        {"title": "Summary:", "value": summary},
-        {"title": "Assignee:", "value": assignee},
-        {"title": "Assigned:", "value": assigned_time_str},
-    ]
-
-
-def mention_facts(key, summary, mentioned, author, snippet, time_label, commented_time_str):
-    """Susun FactSet Teams untuk event mention beserta label waktu yang sesuai."""
-    return [
-        {"title": "Key:", "value": key},
-        {"title": "Summary:", "value": summary},
-        {"title": "Mentioned:", "value": mentioned},
-        {"title": "Author:", "value": author},
-        {"title": "Comment:", "value": snippet},
-        {"title": time_label, "value": commented_time_str},
-    ]

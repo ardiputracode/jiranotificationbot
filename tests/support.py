@@ -141,8 +141,8 @@ class BotHarness:
     def send_to_discord(self, id_cache, message, cache_key, cache_file=None):
         return senders.send_to_discord(self.settings, id_cache, message, cache_key, cache_file)
 
-    def send_to_teams(self, id_cache, title, facts, url_link, cache_key, cache_file=None):
-        return senders.send_to_teams(self.settings, id_cache, title, facts, url_link, cache_key, cache_file)
+    def send_to_teams(self, id_cache, email, prefix, message_html, cache_key, cache_file=None):
+        return senders.send_to_teams(self.settings, id_cache, email, prefix, message_html, cache_key, cache_file)
 
     def deliver_notification(self, platform, sender, *args, delivery_stats=None, **kwargs):
         return senders.deliver_notification(

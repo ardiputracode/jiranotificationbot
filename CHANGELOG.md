@@ -3,12 +3,16 @@
 ## 2026-12-03
 
 ### Added
+- `docs/power-automate-teams-mention.md` — Power Automate setup guide for sending Jira notifications to Teams with @mention.
 - `jirabot/` package split into `config`, `cache`, `jira_api`, `formatting`, `senders`, `scanners`, and `app` modules, with `main.py` kept as the entrypoint.
 - Jira REST API v3 client with identity checks, user lookup by email, ADF parsing, token-based pagination, and JQL escaping.
 - Per-platform cache deduplication with atomic writes and a 2,000-entry cap per category.
 - Offline test suite covering configuration, Jira responses, scanners, senders, cache behavior, message payloads, and regression fixes.
 - GitHub Actions workflow running the test suite and `compileall` on Ubuntu and Windows with Python 3.13 and 3.14.
 - Setup documentation, `.env.example`, dependency list, and a `jira bot.bat` that runs from its own directory.
+
+### Changed
+- Teams delivery now sends a plain message payload `{email, prefix, message}` to a Power Automate webhook instead of an Adaptive Card, matching `main (2).py` and enabling @mention of users in Teams.
 
 ### Fixed
 - Comment truncation uses a single 1,600-character threshold; the truncation marker appears only when text is actually cut.
@@ -22,6 +26,7 @@
 - Record-level and destination-level failures are isolated, so one invalid issue or failed webhook does not stop other scans or platforms.
 - Jira responses, ADF content, timestamps, cache schema, and JQL input are validated, and logs avoid exposing webhook secrets or raw HTTP exception messages.
 - Notification text, payloads, event IDs, cache file names, cache categories, and success HTTP statuses remain compatible with the previous implementation.
+- Teams golden-string and parity tests updated for the new message payload format; Adaptive Card shape test replaced with payload shape test.
 - The rewrite plan documents the chosen design, completed tasks, implementation notes, and remaining risks.
 
 ### Compatibility

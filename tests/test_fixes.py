@@ -156,17 +156,19 @@ class MessageGoldenTests(unittest.TestCase):
         self.assertIn("_*hello \\_world\\_ \\*bold\\**_", discord)
         self.assertIn("<@456> was mentioned", discord)
 
-    def test_teams_card_shape_is_unchanged(self):
-        facts = [{"title": "Key:", "value": "TEST-1"}]
-        card = formatting.build_teams_adaptive_card("🆕 New Jira Ticket Created", facts, "https://jira.invalid")
-        self.assertEqual(card["type"], "message")
-        content = card["attachments"][0]["content"]
-        self.assertEqual(card["attachments"][0]["contentType"], "application/vnd.microsoft.card.adaptive")
-        self.assertEqual(content["version"], "1.4")
-        self.assertEqual(content["body"][1], {"type": "FactSet", "facts": facts})
-        self.assertEqual(content["actions"][0], {
-            "type": "Action.OpenUrl", "title": "View in Jira", "url": "https://jira.invalid",
+    def test_teams_mention_payload_shape_is_unchanged(self):
+        payload = formatting.build_teams_mention_payload("a@example.invalid", "💬", " was mentioned by <b>Author</b>")
+        self.assertEqual(payload, {
+            "email": "a@example.invalid",
+            "prefix": "💬",
+            "message": " was mentioned by <b>Author</b>",
         })
+
+    def test_teams_mention_payload_email_invalid_becomes_empty(self):
+        payload = formatting.build_teams_mention_payload("not-an-email", "📌", " assigned to")
+        self.assertEqual(payload["email"], "")
+        self.assertEqual(payload["prefix"], "📌")
+        self.assertEqual(payload["message"], " assigned to")
 
 
 if __name__ == "__main__":

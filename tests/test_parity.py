@@ -106,7 +106,7 @@ class OfflineTestCase(unittest.TestCase):
             return self.bot.send_to_mattermost(event_id, "message", cache_key, cache_file)
         if platform == "discord":
             return self.bot.send_to_discord(event_id, "message", cache_key, cache_file)
-        return self.bot.send_to_teams(event_id, "title", [], "https://jira.example.invalid", cache_key, cache_file)
+        return self.bot.send_to_teams(event_id, "", "", "", cache_key, cache_file)
 
     def notify_all_event_types(self):
         """Kirim satu tiket, satu assignment, dan satu mention untuk uji routing."""
@@ -420,7 +420,7 @@ class ScannerTests(OfflineTestCase):
         issue["fields"]["reporter"]["emailAddress"] = None
         self.bot.notify_ticket(issue)
         self.assertIn("<@123>", discord.call_args.args[2])
-        self.assertIn({"title": "Reporter:", "value": "@a"}, teams.call_args.args[3])
+        self.assertEqual(teams.call_args.args[3], "🆕 New ticket created by")
 
     def test_unknown_reporter_uses_name_not_fake_mention(self):
         _, discord, teams = self.capture_delivery()
@@ -429,7 +429,7 @@ class ScannerTests(OfflineTestCase):
         self.bot.notify_ticket(issue)
         self.assertIn("created by Reporter Name", discord.call_args.args[2])
         self.assertNotIn("@N/A", discord.call_args.args[2])
-        self.assertIn({"title": "Reporter:", "value": "Reporter Name"}, teams.call_args.args[3])
+        self.assertIn("Reporter Name", teams.call_args.args[3])
 
     def test_invalid_history_and_items_do_not_hide_valid_assignment(self):
         _, discord, teams = self.capture_delivery()
@@ -493,8 +493,8 @@ class ScannerTests(OfflineTestCase):
                 self.assertIn(f"Updated at: {expected_time}", sender.call_args.args[2])
                 self.assertIn("was mentioned by **Editor**", sender.call_args.args[2])
                 self.assertNotIn("Commented at:", sender.call_args.args[2])
-            self.assertIn({"title": "Updated at:", "value": expected_time}, teams.call_args.args[3])
-            self.assertIn({"title": "Author:", "value": "Editor"}, teams.call_args.args[3])
+            self.assertIn(f"Updated at: {expected_time}", teams.call_args.args[4])
+            self.assertIn("was mentioned by <b>Editor</b>", teams.call_args.args[4])
         self.assertIn('updated >= "-1h"', self.request.call_args.kwargs["params"]["jql"])
 
     def test_comment_without_update_time_keeps_creation_time_and_author(self):
@@ -514,7 +514,7 @@ class ScannerTests(OfflineTestCase):
                 expected_time = self.bot.format_wib(self.bot.parse_jira_timestamp(comment["created"]))
                 self.assertIn(f"Commented at: {expected_time}", discord.call_args.args[2])
                 self.assertIn("was mentioned by **Author**", discord.call_args.args[2])
-                self.assertIn({"title": "Time:", "value": expected_time}, teams.call_args.args[3])
+                self.assertIn(f"Commented at: {expected_time}", teams.call_args.args[4])
 
     def test_comment_update_cutoff_and_equal_creation_time(self):
         _, discord, teams = self.capture_delivery()

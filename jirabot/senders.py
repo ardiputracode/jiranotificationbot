@@ -12,7 +12,7 @@ import requests
 
 from . import cache
 from .config import platform_enabled
-from .formatting import build_teams_adaptive_card
+from .formatting import build_teams_mention_payload
 from .jira_api import safe_request
 from .logging_utils import debug_print
 
@@ -125,9 +125,13 @@ def send_to_discord(settings, id_cache, pesan_notifikasi_discord, cache_key, cac
     return "failed"
 
 
-def send_to_teams(settings, id_cache, title, facts, url_link, cache_key, cache_file=None):
+def send_to_teams(settings, id_cache, email, prefix, message_html, cache_key, cache_file=None):
     """
-    Kirim Adaptive Card ke Microsoft Teams tanpa mengirim event yang sudah tercache.
+    Kirim payload message ke Microsoft Teams melalui webhook Power Automate
+    tanpa mengirim event yang sudah tercache.
+
+    Payload berisi {email, prefix, message} yang dirakit flow Power Automate
+    menjadi pesan di Teams dengan @mention.
 
     Returns:
         str: "sent", "cached", "failed", atau "disabled".
@@ -148,7 +152,7 @@ def send_to_teams(settings, id_cache, title, facts, url_link, cache_key, cache_f
     if cache_status != "pending":
         return cache_status
 
-    payload = build_teams_adaptive_card(title, facts, url_link)
+    payload = build_teams_mention_payload(email, prefix, message_html)
     try:
         response = safe_request(
             "POST",

@@ -12,16 +12,15 @@ from . import cache, senders
 from .config import PLATFORM_WEBHOOKS, is_valid_email, platform_enabled
 from .errors import RECORD_ERRORS, require_list, require_mapping, require_text
 from .formatting import (
-    assignment_facts,
     assignment_message,
     comment_snippet,
     display_comment,
     email_to_discord_mention,
     email_to_username,
-    mention_facts,
     mention_message_discord,
     mention_message_mattermost,
-    ticket_facts,
+    teams_link,
+    teams_text,
     ticket_message,
 )
 from .jira_api import (
@@ -67,8 +66,13 @@ def notify_ticket(settings, runtime, issue):
     )
     senders.deliver_notification(
         settings, "teams", senders.send_to_teams, settings, key,
-        "🆕 New Jira Ticket Created", ticket_facts(key, summary, reporter_name, created_wib),
-        key_url, cache.CACHE_KEY_TICKETS, settings.cache_files["teams"],
+        reporter_email or "",
+        "🆕 New ticket created by" + ("" if reporter_email else f" {teams_text(reporter_label)}"),
+        (
+            f"<br>- {teams_link(key_url, key)} - {teams_text(summary)}"
+            f"<br>- {teams_text(created_wib)}"
+        ),
+        cache.CACHE_KEY_TICKETS, settings.cache_files["teams"],
     )
 
 
@@ -142,8 +146,12 @@ def notify_assignment(settings, runtime, issue, cutoff_time, accounts):
     )
     senders.deliver_notification(
         settings, "teams", senders.send_to_teams, settings, unique_cache_id,
-        "📌 New Assignment", assignment_facts(key, summary, assignee_name, assigned_time_str),
-        key_url, cache.CACHE_KEY_ASSIGNMENTS, settings.cache_files["teams"],
+        matched_assignee_email, "📌",
+        (
+            f" assigned to<br>- {teams_link(key_url, key)} - {teams_text(summary)}"
+            f"<br>- Assigned at: {teams_text(assigned_time_str)}"
+        ),
+        cache.CACHE_KEY_ASSIGNMENTS, settings.cache_files["teams"],
     )
 
 
@@ -194,7 +202,6 @@ def notify_comment(settings, runtime, comment, key, summary, cutoff_time, accoun
     key_url = f"{settings.jira_domain}/browse/{key}?focusedCommentId={comment_id}"
     commented_time_str = format_wib(settings.display_timezone, dt_comment)
     time_label = "Updated at" if edited else "Commented at"
-    facts_time_label = "Updated at:" if edited else "Time:"
     delivery_stats = stats["deliveries"] if stats is not None else None
     if stats is not None:
         stats["comments"]["matched"] += 1
@@ -205,7 +212,6 @@ def notify_comment(settings, runtime, comment, key, summary, cutoff_time, accoun
         unique_cache_id = f"{key}_comment_{comment_id}_{mentioned_email}"
         username = email_to_username(mentioned_email)
         mention = email_to_discord_mention(mentioned_email, settings.discord_ids_map)
-        snippet = comment_snippet(display_text)
 
         senders.deliver_notification(
             settings, "mattermost", senders.send_to_mattermost, settings, unique_cache_id,
@@ -223,9 +229,14 @@ def notify_comment(settings, runtime, comment, key, summary, cutoff_time, accoun
         )
         senders.deliver_notification(
             settings, "teams", senders.send_to_teams, settings, unique_cache_id,
-            "💬 You were mentioned in a comment",
-            mention_facts(key, summary, username, author_name, snippet, facts_time_label, commented_time_str),
-            key_url, cache.CACHE_KEY_MENTIONS, settings.cache_files["teams"],
+            mentioned_email, "💬",
+            (
+                f" was mentioned by <b>{teams_text(author_name)}</b>"
+                f"<br>- {teams_link(key_url, key)} - {teams_text(summary)}"
+                f"<br>- {time_label}: {teams_text(commented_time_str)}"
+                f"<br><i>{teams_text(display_text)}</i>"
+            ),
+            cache.CACHE_KEY_MENTIONS, settings.cache_files["teams"],
             delivery_stats=delivery_stats,
         )
 
