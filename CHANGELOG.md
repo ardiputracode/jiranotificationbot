@@ -16,6 +16,7 @@
 - HTTP 429 responses with a valid `Retry-After` header are retried with a bounded delay.
 - The assignment helper returns the matched assignee and timestamp explicitly instead of relying on loop-scoped variables.
 - The entrypoint reconfigures stdout and stderr to UTF-8 so emoji logs do not crash on Windows consoles with legacy encoding.
+- `jira bot.bat` runs through `.venv\Scripts\python.exe` when the virtual environment exists and falls back to `python`, so project dependencies resolve without manual activation; it also forwards the process exit code.
 
 ### Improved
 - Record-level and destination-level failures are isolated, so one invalid issue or failed webhook does not stop other scans or platforms.
