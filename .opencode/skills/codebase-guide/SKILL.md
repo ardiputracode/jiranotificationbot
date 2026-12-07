@@ -5,11 +5,11 @@ description: "Use when implementing features, fixing bugs, refactoring, or navig
 
 # Codebase Guide
 
-> Last verified against commit `313251a` on 2026-12-03.
+> Last verified against commit `b1070d4` on 2026-12-07.
 
 ## Project Overview
 
-Jira notification bot: a Python program that polls Jira and sends new-ticket, assignment, and mention notifications to Mattermost, Discord, and Microsoft Teams. Single package `jirabot/` with `main.py` as the entrypoint. Notifications, cache format, event IDs, and payloads stay backward compatible with the previous version (no migration). See `README.md` for setup and `docs/plans/jirabot-rewrite.md` for the rewrite plan.
+Jira notification bot: a Python program that polls Jira and sends new-ticket, assignment, and mention notifications to Mattermost, Discord, and Microsoft Teams. Single package `jirabot/` with `main.py` as the entrypoint. Cache format and event IDs stay backward compatible with the previous version (no migration); message text and payload shapes are locked by golden-string tests. See `README.md` for setup and `docs/plans/jirabot-rewrite.md` for the rewrite plan.
 
 ## Technology Stack
 
@@ -24,11 +24,11 @@ Python 3.13/3.14 (CI matrix), standard library only plus `requests>=2.31,<3`, `p
 - `jirabot/cache.py` — per-platform JSON dedup cache, atomic write, 2000-entry cap
 - `jirabot/errors.py` — `InvalidDataError`, `RECORD_ERRORS`, `require_*` guards
 - `jirabot/jira_api.py` — Jira REST client, `safe_request`, ADF parsing, JQL escaping
-- `jirabot/formatting.py` — message templates and Adaptive Card facts (golden-string tested)
+- `jirabot/formatting.py` — message templates and Teams mention payload facts (golden-string tested)
 - `jirabot/senders.py` — per-platform webhook delivery with cache check and error isolation
 - `jirabot/scanners.py` — Tickets/Assignments/Mentions scanners and mention stats
 - `jirabot/logging_utils.py` — `debug_print`, `log_record_error` (no secrets leaked)
-- `tests/` — `support.py` (`OfflineTestCase`, `BotHarness`), `test_parity.py`, `test_fixes.py`, `fixtures/legacy_cache.json`
+- `tests/` — `support.py` (`BotHarness`, `make_settings`, `BASE_ENV`), `test_parity.py` (`OfflineTestCase`), `test_fixes.py`, `fixtures/legacy_cache.json`
 - `.github/workflows/tests.yml` — push/PR, Ubuntu/Windows × 3.13/3.14
 
 ## Architecture
@@ -45,7 +45,7 @@ Startup builds one immutable `Settings` from env (`.env` via `python-dotenv` whe
 | `jira_api.py` | `safe_request`, `check_user_identity`, `resolve_target_users`, `fetch_issues`, ADF helpers, `format_wib` |
 | `scanners.py` | `get_recent_tickets`, `get_recent_assignments`, `get_recent_mentions`, per-event notify functions |
 | `senders.py` | `send_to_mattermost/discord/teams`, `deliver_notification` (per-destination isolation) |
-| `formatting.py` | `ticket_message`, `assignment_message`, `mention_message_*`, `build_teams_adaptive_card` |
+| `formatting.py` | `ticket_message`, `assignment_message`, `mention_message_*`, `build_teams_mention_payload`, `teams_text`, `teams_link` |
 | `errors.py` | `InvalidDataError`, `RECORD_ERRORS`, `require_mapping/list/text` |
 
 ## Application Data Flow
@@ -62,7 +62,7 @@ Verified execution path (one cycle): `app.run_poll_cycle` → `window_hours` per
 - Validate Jira payloads with `require_mapping`/`require_list`/`require_text` from `errors.py`; never put raw webhook URLs or tokens into error/log messages (`logging_utils.log_record_error`, `config.validate_http_url`).
 - Every platform sender returns one of `"sent"`, `"cached"`, `"failed"`, `"disabled"`; `deliver_notification` isolates exceptions per destination and never swallows `KeyboardInterrupt`.
 - Single source of truth for constants: `POLL_INTERVAL_SECONDS=45`, `STARTUP_DELAY_SECONDS=5`, `MAX_WINDOW_HOURS=336`, `DEFAULT_REQUEST_TIMEOUT=(5, 15)` (`app.py`, `config.py`).
-- Cache event IDs unchanged: `KEY`, `KEY_assigned_@user_<ts>`, `KEY_comment_<id>_<email>`. Do not alter message text, emoji, fact order, Adaptive Card shape, or success HTTP statuses — golden-string tests lock them (`tests/test_fixes.py` `MessageGoldenTests`).
+- Cache event IDs unchanged: `KEY`, `KEY_assigned_@user_<ts>`, `KEY_comment_<id>_<email>`. Do not alter message text, emoji, fact order, Teams payload shape, or success HTTP statuses — golden-string tests lock them (`tests/test_fixes.py` `MessageGoldenTests`).
 - One instance is an example, not a repo rule (`AGENTS.md` §4 DRY / R9). The frozen-`Settings`/mutable-`Runtime` split appears in one place; treat it as the local pattern, not a cross-repo mandate.
 
 ## Database Patterns
@@ -71,7 +71,7 @@ NOT PRESENT. No database or ORM. Dedup state lives in per-platform JSON cache fi
 
 ## API Patterns
 
-Outbound: Jira REST API v3 (`/rest/api/3/myself`, `/rest/api/3/user/search`, `/rest/api/3/search/jql`) via `HTTPBasicAuth(email, api_token)` and `safe_request` (bounded retries for timeout/connection; HTTP 429 retried only when `Retry-After` holds valid seconds, capped at 60s; max 10 attempts). Inbound: Mattermost/Discord/Teams incoming webhooks (POST JSON). `safe_request` applies `(5, 15)` connect/read timeout by default; callers may override. Pagination uses `nextPageToken`; repeated tokens raise `ValueError` instead of looping forever.
+Outbound: Jira REST API v3 (`/rest/api/3/myself`, `/rest/api/3/user/search`, `/rest/api/3/search/jql`) via `HTTPBasicAuth(email, api_token)` and `safe_request` (bounded retries for timeout/connection; HTTP 429 retried only when `Retry-After` holds valid seconds, capped at 60s; max 10 attempts). Inbound: Mattermost/Discord/Teams incoming webhooks (POST JSON). The Teams webhook is a Power Automate trigger receiving `{email, prefix, message}`; the flow assembles `[prefix] [@mention] [message]` for Teams, falling back to `[prefix] [message]` when `email` is empty (invalid emails normalize to `""` in the payload). `safe_request` applies `(5, 15)` connect/read timeout by default; callers may override. Pagination uses `nextPageToken`; repeated tokens raise `ValueError` instead of looping forever.
 
 ## Authentication and Security
 
@@ -101,7 +101,7 @@ When editing, copy the nearest existing implementation as the reference (e.g. a 
 
 1. Inspect: read `AGENTS.md` §1–5 (language, headers, conventions, review) and the module you will touch.
 2. Edit: add/modify code in the single responsible module only; keep the Indonesian header + English identifiers/messages; use `require_*` guards and `RECORD_ERRORS` isolation; never log secrets.
-3. Check: add or extend a test under `tests/` modeled on `tests/support.py` (`OfflineTestCase`/`BotHarness`, mock HTTP), then `python -B -m unittest discover -s tests -v` and `python -m compileall -q jirabot main.py`.
+3. Check: add or extend a test under `tests/` modeled on `tests/support.py` (`BotHarness`, `make_settings`) and `tests/test_parity.py` (`OfflineTestCase`, mock HTTP), then `python -B -m unittest discover -s tests -v` and `python -m compileall -q jirabot main.py`.
 4. Avoid: changing notification text/payloads (breaks golden tests and parity), altering cache file names/categories/IDs (breaks legacy compat), adding mutable globals or a database, committing `.env` or `*_cache.json`.
 
 ## Debugging Guide
@@ -128,7 +128,7 @@ NOT PRESENT as a separate document. Debug via `DEBUG=true` (prints debug traces 
 - `jirabot/senders.py` — reference implementation for per-platform delivery and cache check.
 - `jirabot/cache.py` — atomic cache write and 2000-entry cap (do not replace mechanism).
 - `jirabot/errors.py` — `InvalidDataError`, `RECORD_ERRORS`, `require_*` (import from here for validation).
-- `tests/support.py` — `OfflineTestCase`, `BotHarness`, `make_settings`, `BASE_ENV` (reference for new tests).
+- `tests/support.py` — `BotHarness`, `make_settings`, `make_env`, `BASE_ENV` (reference for new tests); `OfflineTestCase` lives in `tests/test_parity.py`.
 - `tests/test_fixes.py` — regression tests and `MessageGoldenTests` (reference for payload/text changes).
 - `tests/fixtures/legacy_cache.json` — synthetic legacy cache shape for cache-compat tests.
 - `.github/workflows/tests.yml` — configured CI command and matrix (defines checks, not run here).
@@ -136,6 +136,7 @@ NOT PRESENT as a separate document. Debug via `DEBUG=true` (prints debug traces 
 - `README.md` — setup, env var table, cache behavior, test command.
 - `AGENTS.md` — mandatory project coding guidelines (headers, language, conventions, review).
 - `docs/plans/jirabot-rewrite.md` — design decisions, agreed bug fixes, out-of-scope items, risks.
+- `docs/power-automate-teams-mention.md` — Power Automate flow setup for Teams @mention; documents the `{email, prefix, message}` payload contract.
 - `CHANGELOG.md` — per-release added/fixed/improved items.
 
 ## AI Agent Instructions
