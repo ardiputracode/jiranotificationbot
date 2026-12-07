@@ -17,7 +17,7 @@ from unittest.mock import Mock, call, patch
 import requests
 
 from jirabot import config as config_module
-from jirabot import app, cache, jira_api, scanners, senders
+from jirabot import __version__, app, cache, jira_api, scanners, senders
 from jirabot.config import PLATFORM_WEBHOOKS, load_settings
 from support import BotHarness, make_env, make_settings
 from jirabot.app import Runtime
@@ -841,6 +841,17 @@ class CycleTests(OfflineTestCase):
         with patch.object(app, "run_poll_cycle") as poll:
             self.assertEqual(app.run(make_env(JIRA_API_TOKEN="")), 1)
             poll.assert_not_called()
+
+    def test_startup_credit_is_printed_once_with_package_version(self):
+        """Credit tercetak sekali saat startup dan memakai versi dari paket."""
+        with patch.object(app, "load_settings", return_value=self.settings), \
+                patch.object(app, "run_poll_cycle", side_effect=KeyboardInterrupt):
+            self.assertEqual(app.run(), 0)
+        output = self.output.getvalue()
+        self.assertEqual(output.count("=========================Credit========================="), 1)
+        self.assertIn(f"Version: v{__version__}", output)
+        for label, value in app.CREDIT_LINES:
+            self.assertIn(f"{label}: {value}", output)
 
     def test_runner_waits_and_retries_when_cycle_is_skipped(self):
         with patch.object(app, "load_settings", return_value=self.settings), \

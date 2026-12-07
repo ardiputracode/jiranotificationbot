@@ -1,8 +1,8 @@
 """
 Tujuan: Menjalankan siklus polling Jira dan loop utama bot.
-Tanggung jawab: Memvalidasi startup, memeriksa identitas/mapping pengguna,
-menentukan jendela waktu per scanner berdasarkan scan sukses terakhir, dan
-menjalankan scanner secara berurutan tanpa saling menghentikan.
+Tanggung jawab: Memvalidasi startup, mencetak atribusi aplikasi sekali, memeriksa
+identitas/mapping pengguna, menentukan jendela waktu per scanner berdasarkan scan
+sukses terakhir, dan menjalankan scanner secara berurutan tanpa saling menghentikan.
 Efek samping: Melakukan request Jira, mengirim notifikasi, sleep, dan clear layar.
 """
 
@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from . import jira_api, scanners
+from . import __version__, jira_api, scanners
 from .config import load_settings
 from .errors import RECORD_ERRORS
 
@@ -24,6 +24,23 @@ MAX_WINDOW_HOURS = 336
 TICKET_SCAN = "Tickets"
 ASSIGNMENT_SCAN = "Assignments"
 MENTION_SCAN = "Mentions"
+
+# Atribusi aplikasi; versi diambil dari sumber tunggal di jirabot/__init__.py.
+CREDIT_LINES = (
+    ("Version", f"v{__version__}"),
+    ("Developer", "Ardi Putra"),
+    ("AI assistance", "Coding fully assisted by AI"),
+    ("GitHub", "@ardiputracode"),
+    ("Source Code", "jiranotificationbot - github.com/ardiputracode/jiranotificationbot"),
+    ("License", "Internal Use Only"),
+)
+
+
+def print_startup_credit():
+    """Cetak blok atribusi aplikasi sekali sebelum loop polling dimulai."""
+    print("\n=========================Credit=========================")
+    for label, value in CREDIT_LINES:
+        print(f"{label}: {value}")
 
 
 @dataclass
@@ -73,6 +90,7 @@ def run_poll_cycle(settings, runtime):
 
 def run(env=None):
     """Validasi konfigurasi lalu jalankan loop polling sampai Ctrl+C."""
+    print_startup_credit()
     try:
         settings = load_settings(env)
     except ValueError as error:

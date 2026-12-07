@@ -79,3 +79,14 @@ python -B -m unittest discover -s tests -v
 Tes berjalan offline: tidak memuat `.env`, tidak menghubungi layanan asli, dan tidak memakai cache produksi. GitHub Actions menjalankan suite yang sama pada setiap push dan pull request (Ubuntu/Windows, Python 3.13/3.14).
 
 Agar tes wajib lulus sebelum merge, aktifkan branch protection di GitHub dan pilih job `test (...) ` sebagai required check. Actions juga harus diaktifkan pada repository.
+
+## Credits
+
+| Field | Value |
+| --- | --- |
+| Version | v0.1.0 |
+| Developer | Ardi Putra |
+| AI assistance | Coding fully assisted by AI |
+| GitHub | [@ardiputracode](https://github.com/ardiputracode) |
+| Source Code | [jiranotificationbot](https://github.com/ardiputracode/jiranotificationbot) |
+| License | Internal Use Only |

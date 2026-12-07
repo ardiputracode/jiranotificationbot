@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0 — 2026-12-07
+
+### Added
+- Credit attribution block printed once at startup and listed in README (version, developer, AI assistance, GitHub, source code, license).
+- `__version__` in `jirabot/__init__.py` as the single source of truth for the displayed version.
+
 ## 2026-12-03
 
 ### Added
