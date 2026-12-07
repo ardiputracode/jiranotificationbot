@@ -12,7 +12,7 @@ jirabot/
   config.py          Settings immutable + validasi .env
   cache.py           cache dedup per platform (format lama, kompatibel)
   jira_api.py        HTTP, auth, lookup user, pencarian, ADF
-  formatting.py      teks pesan + Adaptive Card
+  formatting.py      teks pesan + payload Teams (Power Automate)
   senders.py         pengiriman per platform dan isolasi error
   scanners.py        scanner tiket/assignment/mention
   app.py             siklus polling + loop utama
